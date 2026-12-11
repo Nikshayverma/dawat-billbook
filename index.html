@@ -2,7 +2,7 @@
 <html lang="en"><head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Dawat Billbook</title>
-<meta name="claude:search" content="A payables billbook for a restaurant: record supplier bills that are due and the payments made against them, with due dates, overdue alerts and each supplier's ledger with a running balance. Makes printable PDF reports of all ledgers, due bills, payments and a supplier summary. Works like a digital bahi khata or accounts-payable ledger.">
+<meta name="claude:search" content="A PIN-protected payables billbook for a restaurant: record supplier bills that are due and the payments made against them, with due dates, overdue alerts and each supplier's ledger with a running balance. Makes printable PDF reports of all ledgers, due bills, payments and a supplier summary. Works like a digital bahi khata or accounts-payable ledger.">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link href="https://fonts.googleapis.com/css2?family=Mukta:wght@400;600;700;800&display=swap" rel="stylesheet">
 <style>
 /* VOICE: a quick, calm shop-counter ledger for money owed to suppliers
@@ -39,7 +39,7 @@ b,.n,.ev,.pb,.big{font-variant-numeric:tabular-nums}
 @media(max-width:600px){.bal{grid-template-columns:1fr 1fr;gap:8px}.bx.main{grid-column:1/-1}.bx{padding:10px 12px}}
 </style>
 <header class="cov"><div class="cv">
-  <div class="ct"><h1>Dawat Billbook</h1><span id="st" class="st w">Connecting…</span></div>
+  <div class="ct"><h1>Dawat Billbook</h1><div class="hb2"><span id="st" class="st w">Connecting…</span><button type="button" class="hbtn" id="b-pin">Change PIN</button><button type="button" class="hbtn" id="b-lock">Lock</button></div></div>
   <div class="bal">
     <a href="#home" class="bx main"><span>Total to pay</span><b id="c-due">₹0</b><small id="c-duen">&nbsp;</small></a>
     <a href="#home" class="bx od" data-hf="over"><span>Overdue</span><b id="c-od">₹0</b><small id="c-odn">&nbsp;</small></a>
@@ -130,6 +130,40 @@ textarea{min-height:200px;font-size:14px}
 </style>
 <div id="ov" class="ov" hidden><div class="md" role="dialog" aria-modal="true" id="mdb"></div></div>
 <div id="toast" role="status" hidden></div>
+<style>
+.hb2{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.hbtn{background:transparent;color:#fff;border:1px solid rgba(255,255,255,.45);border-radius:999px;min-height:36px;padding:0 14px;font-weight:600;cursor:pointer}
+.lock{position:fixed;inset:0;z-index:50;background:var(--cov);color:#fff;display:grid;place-items:center;padding:20px;overflow-y:auto;background-image:repeating-linear-gradient(0deg,transparent 0 23px,rgba(255,255,255,.045) 23px 24px)}
+.lock[hidden]{display:none}
+.lk{width:min(340px,100%);text-align:center}
+.lk h2{margin:0 0 4px;font-size:34px;font-weight:800;line-height:1.1}
+.lk .sub{margin:0 0 18px;opacity:.85;font-size:15px}
+.seg{display:inline-flex;background:rgba(255,255,255,.12);border-radius:999px;padding:4px;gap:4px}
+.seg button{border:0;background:none;color:#fff;border-radius:999px;min-height:40px;padding:0 20px;font-weight:700;cursor:pointer}
+.seg button.on{background:#fff;color:#6b1520}
+.lk-t{margin:18px 0 10px;font-weight:600}
+.dots{display:flex;justify-content:center;gap:14px;margin:6px 0}
+.dots i{width:16px;height:16px;border-radius:50%;border:2px solid rgba(255,255,255,.8)}
+.dots i.f{background:#fff}
+.lk .err{color:#ffc9c4;min-height:2.6em;margin:8px 0}
+.pad{display:grid;grid-template-columns:repeat(3,72px);gap:14px;justify-content:center}
+.pad button{width:72px;height:72px;border-radius:50%;border:0;background:rgba(255,255,255,.14);color:#fff;font-size:28px;font-weight:600;cursor:pointer}
+.pad button:active{background:rgba(255,255,255,.3)}.pad button:disabled{opacity:.4}
+.pad .k0{grid-column:2}
+.lnk{background:none;border:0;color:#fff;text-decoration:underline;margin-top:18px;min-height:44px;cursor:pointer;font-size:15px;opacity:.9}
+</style>
+<div id="lock" class="lock"><div class="lk">
+  <h2>Dawat Billbook</h2><p class="sub" id="lk-sub">Bills to pay and supplier ledgers</p>
+  <div id="lk-role" hidden></div>
+  <p class="lk-t" id="lk-t">Enter your 6-digit PIN</p>
+  <div class="dots" id="lk-dots"><i></i><i></i><i></i><i></i><i></i><i></i></div>
+  <p class="err" id="lk-err" role="alert"></p>
+  <div class="pad" id="lk-pad"><button type="button" data-k="1">1</button><button type="button" data-k="2">2</button><button type="button" data-k="3">3</button><button type="button" data-k="4">4</button><button type="button" data-k="5">5</button><button type="button" data-k="6">6</button><button type="button" data-k="7">7</button><button type="button" data-k="8">8</button><button type="button" data-k="9">9</button><button type="button" data-k="0" class="k0">0</button><button type="button" data-k="del" aria-label="Delete digit">⌫</button></div>
+  <button type="button" class="lnk" id="lk-mode">First time? Set a PIN</button>
+</div></div>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
 
 <script>
 {
@@ -160,18 +194,70 @@ const LK='dawat-billbook-v1';
 const loadLocal=()=>{try{const j=JSON.parse(localStorage.getItem(LK)||'null');if(j){S.parties=j.parties||[];S.entries=j.entries||[]}}catch(e){}};
 const saveLocal=()=>{try{localStorage.setItem(LK,JSON.stringify(S))}catch(e){}};
 const setStatus=(m,w)=>{const s=$('#st');s.textContent=m;s.classList.toggle('w',!!w)};
+const ROLES={staff:{l:'Dawat',e:'staff@dawat-billbook.app'}};
+let role=null,unsub=[],auth=null;
+const unsubAll=()=>{unsub.forEach(f=>{try{f()}catch(e){}});unsub=[]};
 const ready=(async()=>{
-  let d=null;try{if(window.claude&&claude.use)d=await claude.use('db')}catch(e){}
-  if(!d){loadLocal();loaded=true;setStatus('Saved on this device only',1);render();return}
-  db=d;live=true;const seen={};
-  const t=setTimeout(()=>{if(!loaded)setStatus('Still loading your data…',1)},10000);
-  for(const c of['parties','entries'])db.collection(c).onSnapshot(sn=>{
-    S[c]=sn.docs.map(x=>({...x.data(),id:x.id}));seen[c]=1;
-    if(seen.parties&&seen.entries&&!loaded){loaded=true;clearTimeout(t);setStatus('Synced')}
-    render()},()=>setStatus('Could not reach saved data, check connection',1));
+  const cfg=await fetch('/__/firebase/init.json').then(r=>{if(!r.ok)throw new Error('cfg');return r.json()});
+  firebase.initializeApp(cfg);
+  db=firebase.firestore();db.settings({ignoreUndefinedProperties:true,merge:true});
+  try{await db.enablePersistence({synchronizeTabs:true})}catch(e){}
+  live=true;auth=firebase.auth();
+  await auth.setPersistence(firebase.auth.Auth.Persistence.SESSION);
+  auth.onAuthStateChanged(u=>{
+    if(u){role=Object.keys(ROLES).find(k=>ROLES[k].e===u.email)||null;if(!role){auth.signOut();return}hideLock();subscribe()}
+    else{unsubAll();role=null;S.parties=[];S.entries=[];loaded=false;closeM();render();showLock('login')}
+  });
 })();
-async function put(col,o){await ready;if(live){const{id,...r}=o;await db.collection(col).doc(id).set(r)}else{const a=S[col],i=a.findIndex(x=>x.id===o.id);if(i>=0)a[i]=o;else a.push(o);saveLocal();render()}}
-async function del(col,id){await ready;if(live)await db.collection(col).doc(id).delete();else{S[col]=S[col].filter(x=>x.id!==id);saveLocal();render()}}
+ready.catch(()=>{setStatus('Could not start, check internet',1);$('#lk-err').innerHTML=location.hostname.endsWith('github.io')?'This copy has moved. Open <a style="color:#fff" href="https://dawat-billbook.web.app">dawat-billbook.web.app</a>':'Could not connect. Check your internet and reload the page.'});
+function subscribe(){
+  unsubAll();const seen={};setStatus('Loading…',1);
+  for(const c of['parties','entries'])unsub.push(db.collection(c).onSnapshot(sn=>{
+    S[c]=sn.docs.map(x=>({...x.data(),id:x.id}));seen[c]=1;
+    if(seen.parties&&seen.entries){const first=!loaded;loaded=true;setStatus(sn.metadata.fromCache?'Offline, will sync':'Synced',sn.metadata.fromCache);if(first)offerImport()}
+    render()},err=>setStatus(err&&err.code==='permission-denied'?'No access to data':'Could not load data, check internet',1)));
+}
+function failSave(e){toast(e&&e.code==='permission-denied'?'Not saved: no access':'Not saved: check internet and try again')}
+async function put(col,o){await ready;const{id,...r}=o;db.collection(col).doc(id).set(r).catch(failSave)}
+async function del(col,id){await ready;db.collection(col).doc(id).delete().catch(failSave)}
+function offerImport(){
+  let j=null;try{j=JSON.parse(localStorage.getItem(LK)||'null')}catch(e){}
+  if(!j||!((j.parties||[]).length||(j.entries||[]).length)||S.parties.length||S.entries.length)return;
+  const np=(j.parties||[]).length,ne=(j.entries||[]).filter(e=>e.type==='purchase'||e.type==='pout').length;
+  modal(`<h2>Move this phone's entries online?</h2><p>This device has ${np} supplier${np===1?'':'s'} and ${ne} entr${ne===1?'y':'ies'} saved from before. Move them into the shared book so everyone can see them?</p><div class="act"><span class="sp"></span><button type="button" class="ghost" data-close>Not now</button><button type="button" class="b" id="imp-go">Move them</button></div>`);
+  $('#imp-go').onclick=async()=>{for(const p of j.parties||[])await put('parties',p);for(const e of j.entries||[])if(e.type==='purchase'||e.type==='pout')await put('entries',e);try{localStorage.setItem(LK+'-moved',localStorage.getItem(LK));localStorage.removeItem(LK)}catch(e){}closeM();toast('Moved to the shared book')};
+}
+
+/* ---------- PIN lock ---------- */
+let LM='login',PIN='',FIRST='',LR='staff',busy=false;
+const LT={login:'Enter your 6-digit PIN',set1:'Choose a new 6-digit PIN',set2:'Enter the same PIN again',change1:'Choose your new 6-digit PIN',change2:'Enter the new PIN again'};
+function lockDraw(){
+  $$('#lk-dots i').forEach((d,i)=>d.classList.toggle('f',i<PIN.length));
+  $('#lk-t').textContent=LT[LM];
+  $('#lk-mode').textContent=LM==='login'?'First time? Set a PIN':'Cancel';
+  $$('#lk-pad button').forEach(b=>b.disabled=busy);
+}
+function showLock(m){LM=m||'login';PIN='';FIRST='';$('#lk-err').textContent='';$('#lock').hidden=false;lockDraw()}
+function hideLock(){$('#lock').hidden=true;PIN='';FIRST=''}
+const AERR={'auth/wrong-password':'Wrong PIN. Try again.','auth/invalid-credential':'Wrong PIN, or no PIN set yet.','auth/invalid-login-credentials':'Wrong PIN, or no PIN set yet.','auth/user-not-found':'No PIN set yet. Tap “First time? Set a PIN”.','auth/too-many-requests':'Too many wrong tries. Wait a few minutes and try again.','auth/email-already-in-use':'A PIN is already set. Use it to sign in.','auth/network-request-failed':'No internet. Check your connection.','auth/requires-recent-login':'For safety, lock and unlock the app, then change the PIN again.','auth/weak-password':'Use 6 digits.','auth/operation-not-allowed':'PIN sign-in is not switched on in Firebase yet.'};
+async function submitPin(){
+  const p=PIN;PIN='';const er=$('#lk-err');er.textContent='';
+  try{
+    if(LM==='login'){busy=true;lockDraw();await ready;await auth.signInWithEmailAndPassword(ROLES[LR].e,p)}
+    else if(LM==='set1'||LM==='change1'){FIRST=p;LM=LM==='set1'?'set2':'change2'}
+    else if(LM==='set2'){if(p!==FIRST){er.textContent='The two PINs did not match. Start again.';LM='set1'}else{busy=true;lockDraw();await ready;await auth.createUserWithEmailAndPassword(ROLES[LR].e,p);toast('PIN set')}}
+    else if(LM==='change2'){if(p!==FIRST){er.textContent='The two PINs did not match. Start again.';LM='change1'}else{busy=true;lockDraw();await auth.currentUser.updatePassword(p);hideLock();toast('PIN changed')}}
+  }catch(e){er.textContent=AERR[e&&e.code]||'Something went wrong. Try again.';if(LM==='set2')LM='set1';if(LM==='change2')LM='change1'}
+  busy=false;lockDraw();
+}
+function press(k){if(busy||$('#lock').hidden)return;if(k==='del')PIN=PIN.slice(0,-1);else if(PIN.length<6)PIN+=k;lockDraw();if(PIN.length===6)submitPin()}
+$('#lk-pad').onclick=e=>{const b=e.target.closest('[data-k]');if(b)press(b.dataset.k)};
+$('#lk-role').onclick=e=>{const b=e.target.closest('[data-r]');if(b&&!busy){LR=b.dataset.r;PIN='';$('#lk-err').textContent='';lockDraw()}};
+$('#lk-mode').onclick=()=>{if(busy)return;if(LM.startsWith('change'))hideLock();else showLock(LM==='login'?'set1':'login')};
+addEventListener('keydown',e=>{if($('#lock').hidden)return;if(/^[0-9]$/.test(e.key))press(e.key);else if(e.key==='Backspace')press('del');else if(e.key==='Escape'&&LM.startsWith('change'))hideLock()});
+$('#b-lock').onclick=()=>{auth&&auth.signOut()};
+$('#b-pin').onclick=()=>{if(auth&&auth.currentUser)showLock('change1')};
+showLock('login');
 
 /* ---------- money logic: positive balance = you have to pay ---------- */
 const EN=()=>S.entries.filter(e=>e.type==='purchase'||e.type==='pout');
@@ -208,7 +294,7 @@ const remOf=e=>{const a=alloc(e.party).B.find(b=>b.e.id===e.id);return a?a.rem:0
 function row(e){
   const bill=e.type==='purchase';
   let right,sub,dot;
-  if(bill){const rem=remOf(e),s=status(e.due||e.date,rem);dot=s.c;sub=[`Bill${e.no?' #'+e.no:''}`,fd(e.date)].join(' · ');right=`${rs(e.total)}<small class="${s.c}">${rem>0&&rem<num(e.total)?esc(rs(rem))+' left · ':''}${esc(s.t)}</small>`}
+  if(bill){const rem=remOf(e),s=status(e.due||e.date,rem);dot=s.c;sub=[`Bill${e.no?' #'+e.no:''}`,fd(e.date)].filter(Boolean).join(' · ');right=`${rs(e.total)}<small class="${s.c}">${rem>0&&rem<num(e.total)?esc(rs(rem))+' left · ':''}${esc(s.t)}</small>`}
   else{dot='get';sub=['Payment',fd(e.date),e.mode||'',e.note||''].filter(Boolean).join(' · ');right=`${rs(e.amount)}<small>paid</small>`}
   return `<button type="button" class="er" data-e="${esc(e.id)}"><span class="dot ${dot}"></span><span class="et"><b>${esc(pname(e.party)||'—')}</b><small>${esc(sub)}</small></span><span class="ev">${right}</span></button>`;
 }

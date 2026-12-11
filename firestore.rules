@@ -1,0 +1,13 @@
+rules_version = '2';
+// Only the shared PIN account can read or change the billbook.
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function staff() {
+      return request.auth != null
+        && request.auth.token.email in ['staff@dawat-billbook.app'];
+    }
+    match /parties/{id} { allow read, write: if staff(); }
+    match /entries/{id} { allow read, write: if staff(); }
+    match /{document=**} { allow read, write: if false; }
+  }
+}

@@ -2,7 +2,7 @@
 
 A simple payables billbook for Dawat Restaurant: record supplier bills that are due and the payments made against them.
 
-**Open the app:** https://nikshayverma.github.io/dawat-billbook/
+**Open the app:** https://dawat-billbook.web.app (Firebase, shared data, PIN lock)
 
 ## What it does
 
@@ -14,7 +14,15 @@ A simple payables billbook for Dawat Restaurant: record supplier bills that are 
 
 ## Where data is saved
 
-- On this GitHub Pages site, entries are saved **in the browser on that device only**. Use the same phone or computer each time, and don't clear the browser data.
-- The claude.ai version of the app saves to a shared online book, so the owner and manager see the same entries.
+- **https://dawat-billbook.web.app** (Firebase): entries are saved online in Firestore and shared by everyone who knows the PIN. The app asks for the 6-digit PIN each time it is opened. Only the PIN account can read or change data (see `firestore.rules`).
+- The GitHub Pages copy keeps entries on each device only.
 
-The whole app is one file, `index.html`, with no server and no build step.
+## Updating the Firebase site
+
+In Google Cloud Shell (project `dawat-billbook`):
+
+```
+cd ~/dawat-billbook && git pull && bash deploy.sh
+```
+
+`setup.sh` is the one-time setup (web app config, Firestore in Mumbai, security rules).
